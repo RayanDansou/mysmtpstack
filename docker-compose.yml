@@ -1,0 +1,52 @@
+services:
+  # Ajoutez ceci à la fin de votre fichier docker-compose.yml
+  roundcube:
+    image: roundcube/roundcubemail:latest
+    container_name: webmail_roundcube
+    restart: always
+    environment:
+      # Connexion automatique au conteneur mailserver
+      - ROUNDCUBEMAIL_DEFAULT_HOST=tls://mail.olympetcg.pro
+      - ROUNDCUBEMAIL_SMTP_SERVER=tls://mail.olympetcg.pro
+      # Plugins utiles activés par défaut
+      - ROUNDCUBEMAIL_PLUGINS=archive,zipdownload,managesieve
+    ports:
+      # Accès via http://votre-ip:8087
+      - "8087:80"
+    volumes:
+      # Pour garder la base de données (contacts, etc.)
+      - ./docker-data/roundcube/db:/var/www/html/db'
+    links:
+      - mailserver:mail.olympetcg.pro
+
+  mailserver:
+    image: ghcr.io/docker-mailserver/docker-mailserver:latest
+    container_name: mailserver
+    # *** CRITIQUE : Remplacez 'mail.olamtcg.com' par le FQDN de votre serveur ***
+    hostname: mail.olympetcg.pro
+    # Utilisez les variables d'environnement du fichier .env
+    env_file:
+      - mailserver.env
+    ports:
+      # SMTP (Serveur à Serveur - Port 25 doit être ouvert par Hottinger)
+      - "25:25"      # SMTPS (Sécurisé pour l'envoi)
+      - "465:465"
+      # SMTPà Submission (Port recommandé pour l'envoi par les clients/applications)
+      - "587:587"
+      # IMAPS (Réception du courrier - si vous voulez aussi des boîtes email)
+      - "993:993"
+    volumes:
+      # Stockage persistant des emails
+      - ./docker-data/mail-data/:/var/mail/
+      # Stockage de l'état du serveur (postfix, dovecot, etc.)
+      - ./docker-data/mail-state/:/var/mail-state/
+      # Stockage des configurations et des certificats (Let's Encrypt)
+      - ./docker-data/mail-config/:/tmp/docker-mailserver/
+      # Synchronisation de l'heure
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    # Redémarrage automatique
+    restart: always
+    # Sécurité: désactivez le mode root dans le conteneur si possible
+    cap_add:
+      - NET_ADMIN
